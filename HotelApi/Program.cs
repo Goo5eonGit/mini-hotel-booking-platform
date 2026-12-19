@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite("Data Source=hotel.db"));
+builder.Services.AddScoped<BookingService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -29,37 +30,31 @@ app.MapPost("/hotels", async (Hotel hotel, AppDbContext db) =>
 });
 
 // Booking
-app.MapPost("/bookings", async (BookingRequest req, AppDbContext db) =>
+app.MapPost("/bookings", async (BookingRequest req, BookingService svc) =>
 {
-    if (req.CheckOut <= req.CheckIn)
-        return Results.BadRequest("CheckOut must be after CheckIn");
-
-    var room = await db.Rooms.FindAsync(req.RoomId);
-    if (room is null)
-        return Results.NotFound("Room not found");
-
-    // Check date for overlapping
-    var overlap = await db.Bookings.AnyAsync(b =>
-        b.RoomId == req.RoomId &&
-        b.CheckIn < req.CheckOut &&
-        req.CheckIn < b.CheckOut);
-    if (overlap)
-        return Results.Conflict("Room is already booked for these dates");
-
-    var nights = req.CheckOut.DayNumber - req.CheckIn.DayNumber;
-    var booking = new Booking
+    var result = await svc.CreateAsync(req);
+    return result.Status switch
     {
-        RoomId = req.RoomId,
-        GuestName = req.GuestName,
-        CheckIn = req.CheckIn,
-        CheckOut = req.CheckOut,
-        TotalPrice = nights * room.PricePerNight
+        BookingStatus.InvalidDates => Results.BadRequest("CheckOut must be after CheckIn"),
+        BookingStatus.RoomNotFound => Results.NotFound("Room not found"),
+        BookingStatus.Overlap => Results.Conflict("Room is already booked for these dates"),
+        _ => Results.Created($"/bookings/{result.Booking!.Id}", result.Booking)
     };
-    db.Bookings.Add(booking);
-    await db.SaveChangesAsync();
-    return Results.Created($"/bookings/{booking.Id}", booking);
 });
 
 app.MapGet("/bookings", async (AppDbContext db) => await db.Bookings.ToListAsync());
+
+app.MapGet("/bookings/{id}", async (int id, AppDbContext db) =>
+    await db.Bookings.FindAsync(id) is Booking b ? Results.Ok(b) : Results.NotFound());
+
+app.MapDelete("/bookings/{id}", async (int id, AppDbContext db) =>
+{
+    var booking = await db.Bookings.FindAsync(id);
+    if (booking is null) return Results.NotFound();
+
+    db.Bookings.Remove(booking);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
 
 app.Run();
