@@ -1,10 +1,11 @@
 # Mini Hotel Booking API
 
-![CI](https://github.com/Goo5eonGit/mini-hotel-api/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/Goo5eonGit/Mini-Hotel-Booking-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Goo5eonGit/Mini-Hotel-Booking-Platform/actions/workflows/ci.yml)
 
 A REST API for hotel room bookings, built with C# and ASP.NET Core. Its main
 feature is **overlap detection**: a room cannot be booked for dates that
 conflict with an existing booking.
+
 
 ## Features
 
